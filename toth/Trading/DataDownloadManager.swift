@@ -191,7 +191,7 @@ final class DataDownloadManager {
         case "w":
             return value * 604_800_000
         case "M":
-            return value * 2_592_000_000 // Binance month interval (~30d) for pagination stepping.
+            return value * 2_592_000_000 // Approximate month interval (~30 days) used by Binance for pagination.
         default:
             return 3_600_000
         }

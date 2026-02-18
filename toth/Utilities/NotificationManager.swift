@@ -32,6 +32,11 @@ actor NotificationManager {
     }
 
     private static let requestTimeoutSeconds: TimeInterval = 10
+    private static let discordColorInfo = 0x3498DB
+    private static let discordColorWarning = 0xFFFF00
+    private static let discordColorCritical = 0xE74C3C
+    private static let discordColorSuccess = 0x2ECC71
+
     private let telegramBotToken: String?
     private let telegramChatId: String?
     private let discordWebhookURL: String?
@@ -98,10 +103,10 @@ actor NotificationManager {
 
         let color: Int
         switch event.severity {
-        case .info:     color = 3447003
-        case .warning:  color = 16776960
-        case .critical: color = 15158332
-        case .success:  color = 3066993
+        case .info:     color = Self.discordColorInfo
+        case .warning:  color = Self.discordColorWarning
+        case .critical: color = Self.discordColorCritical
+        case .success:  color = Self.discordColorSuccess
         }
 
         let embed: [String: Any] = [

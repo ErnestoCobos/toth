@@ -65,6 +65,8 @@ struct RawRecommendation {
 
 /// Calls DeepSeek Reasoner to recommend optimal social signal weights based on market conditions.
 struct SocialWeightTuner {
+    // Keep a clear neutral zone between bullish and bearish triggers to reduce
+    // oscillation/flapping when sentiment hovers near a boundary.
     private static let minimumThresholdGap: Double = 10
     let apiKey: String
     let baseURL: String

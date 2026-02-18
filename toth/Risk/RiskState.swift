@@ -79,8 +79,21 @@ actor RiskState {
     }
 
     /// Manually engage a sticky halt (e.g., reconciliation discrepancy).
-    func engageStickyHalt(reason: String) {
-        drawdownTripped = true
+    /// - Parameters:
+    ///   - reason: Human-readable explanation for the halt.
+    ///   - tripDrawdown: Whether to trip the drawdown breaker.
+    ///   - tripDailyLoss: Whether to trip the daily loss breaker.
+    func engageStickyHalt(
+        reason: String,
+        tripDrawdown: Bool = true,
+        tripDailyLoss: Bool = false
+    ) {
+        if tripDrawdown {
+            drawdownTripped = true
+        }
+        if tripDailyLoss {
+            dailyLossTripped = true
+        }
         AppLogger.audit(category: "circuit_breaker", message: "Sticky halt engaged", data: ["reason": reason])
     }
 

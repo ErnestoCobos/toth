@@ -1,6 +1,13 @@
 import Foundation
 
 actor RateLimiter {
+    private static let warningUsageThreshold = 0.80
+    private static let criticalUsageThreshold = 0.91
+    private static let warningBackoffNanoseconds: UInt64 = 500_000_000
+    private static let criticalBackoffNanoseconds: UInt64 = 2_000_000_000
+    private static let minimumPollSleepSeconds: TimeInterval = 0.1
+    private static let nanosecondsPerSecond = 1_000_000_000.0
+
     private let maxTokens: Int
     private let refillIntervalSeconds: TimeInterval
     private var tokens: Int
@@ -21,15 +28,15 @@ actor RateLimiter {
 
         // Preemptive throttling based on server-reported weight
         let usagePct = Double(lastReportedUsedWeight) / Double(maxTokens)
-        if usagePct > 0.91 {
-            try? await Task.sleep(nanoseconds: 2_000_000_000) // 2s
-        } else if usagePct > 0.80 {
-            try? await Task.sleep(nanoseconds: 500_000_000) // 500ms
+        if usagePct > Self.criticalUsageThreshold {
+            try? await Task.sleep(nanoseconds: Self.criticalBackoffNanoseconds)
+        } else if usagePct > Self.warningUsageThreshold {
+            try? await Task.sleep(nanoseconds: Self.warningBackoffNanoseconds)
         }
 
         while tokens < cost {
-            let sleepTime = max(0.1, refillIntervalSeconds / Double(maxTokens))
-            try? await Task.sleep(nanoseconds: UInt64(sleepTime * 1_000_000_000))
+            let sleepTime = max(Self.minimumPollSleepSeconds, refillIntervalSeconds / Double(maxTokens))
+            try? await Task.sleep(nanoseconds: UInt64(sleepTime * Self.nanosecondsPerSecond))
             refillIfNeeded()
         }
         tokens -= cost

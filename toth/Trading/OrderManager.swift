@@ -256,7 +256,7 @@ actor OrderManager {
                             order: tracked.order,
                             status: .partiallyFilled,
                             filledQuantity: response.executedQty,
-                            filledPrice: response.cummulativeQuoteQty > 0 ? response.cummulativeQuoteQty / response.executedQty : tracked.order.price,
+                            filledPrice: (response.executedQty > 0 && response.cummulativeQuoteQty > 0) ? response.cummulativeQuoteQty / response.executedQty : tracked.order.price,
                             reason: "Partial fill: \(String(format: "%.6f", response.executedQty)) / \(String(format: "%.6f", tracked.order.quantity))"
                         ))
                     }
