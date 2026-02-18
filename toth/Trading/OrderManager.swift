@@ -4,6 +4,8 @@ import Foundation
 /// For live trading, polls Binance for order status updates.
 /// For paper trading, orders are instantly filled (pass-through).
 actor OrderManager {
+    private static let defaultOrderTimeoutSeconds: TimeInterval = 300
+    private static let defaultPollIntervalSeconds: TimeInterval = 10
     private let restClient: BinanceRESTClient?
     private let store: TradingStoreProtocol
     private let notificationManager: NotificationManager?
@@ -23,8 +25,8 @@ actor OrderManager {
         restClient: BinanceRESTClient? = nil,
         store: TradingStoreProtocol,
         notificationManager: NotificationManager? = nil,
-        orderTimeoutSeconds: TimeInterval = 300,    // 5 min default
-        pollIntervalSeconds: TimeInterval = 10
+        orderTimeoutSeconds: TimeInterval = OrderManager.defaultOrderTimeoutSeconds,
+        pollIntervalSeconds: TimeInterval = OrderManager.defaultPollIntervalSeconds
     ) {
         self.restClient = restClient
         self.store = store

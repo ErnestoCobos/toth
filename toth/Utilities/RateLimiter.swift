@@ -8,6 +8,8 @@ actor RateLimiter {
     private var lastReportedUsedWeight: Int = 0
 
     init(maxTokens: Int, refillIntervalSeconds: TimeInterval) {
+        precondition(maxTokens > 0, "RateLimiter maxTokens must be > 0")
+        precondition(refillIntervalSeconds > 0, "RateLimiter refillIntervalSeconds must be > 0")
         self.maxTokens = maxTokens
         self.refillIntervalSeconds = refillIntervalSeconds
         self.tokens = maxTokens
@@ -18,7 +20,7 @@ actor RateLimiter {
         refillIfNeeded()
 
         // Preemptive throttling based on server-reported weight
-        let usagePct = Double(lastReportedUsedWeight) / Double(max(1, maxTokens))
+        let usagePct = Double(lastReportedUsedWeight) / Double(maxTokens)
         if usagePct > 0.91 {
             try? await Task.sleep(nanoseconds: 2_000_000_000) // 2s
         } else if usagePct > 0.80 {

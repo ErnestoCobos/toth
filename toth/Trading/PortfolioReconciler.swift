@@ -59,7 +59,8 @@ struct PortfolioReconciler {
         }
 
         // 2. Reconcile positions
-        for (posIdx, position) in portfolio.positions.enumerated() {
+        for posIdx in reconciled.positions.indices.reversed() {
+            let position = reconciled.positions[posIdx]
             let baseAsset = extractBaseAsset(symbol: position.symbol, baseCurrency: baseCurrency)
             let actualBalance = account.balances.first(where: { $0.asset == baseAsset })
             let actualQty = actualBalance?.total ?? 0
@@ -91,7 +92,7 @@ struct PortfolioReconciler {
             let binanceBalance = account.balances.first(where: { $0.asset == baseAsset })
             let actualQty = binanceBalance?.total ?? 0
 
-            let hasLocal = portfolio.positions.contains(where: { $0.symbol == symbol && $0.quantity > 1e-12 })
+            let hasLocal = reconciled.positions.contains(where: { $0.symbol == symbol && $0.quantity > 1e-12 })
             if actualQty > 1e-8 && !hasLocal {
                 discrepancies.append(Discrepancy(
                     symbol: baseAsset,

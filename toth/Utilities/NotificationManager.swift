@@ -31,6 +31,7 @@ actor NotificationManager {
         }
     }
 
+    private static let requestTimeoutSeconds: TimeInterval = 10
     private let telegramBotToken: String?
     private let telegramChatId: String?
     private let discordWebhookURL: String?
@@ -68,7 +69,7 @@ actor NotificationManager {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.timeoutInterval = 10
+        request.timeoutInterval = Self.requestTimeoutSeconds
 
         let body: [String: Any] = [
             "chat_id": chatId,
@@ -93,7 +94,7 @@ actor NotificationManager {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.timeoutInterval = 10
+        request.timeoutInterval = Self.requestTimeoutSeconds
 
         let color: Int
         switch event.severity {

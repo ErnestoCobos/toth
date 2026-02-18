@@ -77,6 +77,8 @@ SIGNAL_MAP = {0: "sell", 1: "hold", 2: "buy"}
 @app.post("/predict", response_model=PredictResponse)
 async def predict(req: PredictRequest):
     features = np.array(req.features).reshape(1, -1)
+    if not np.isfinite(features).all():
+        raise HTTPException(status_code=422, detail="Features must be finite numbers")
 
     if _model is not None:
         try:

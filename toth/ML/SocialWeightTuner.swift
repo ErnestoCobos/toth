@@ -65,6 +65,7 @@ struct RawRecommendation {
 
 /// Calls DeepSeek Reasoner to recommend optimal social signal weights based on market conditions.
 struct SocialWeightTuner {
+    private static let minimumThresholdGap: Double = 10
     let apiKey: String
     let baseURL: String
     private let urlSession: URLSession
@@ -101,7 +102,7 @@ struct SocialWeightTuner {
         - edgeMultiplierBps must be in [10, 100]
         - bullishThreshold must be in [55, 85]
         - bearishThreshold must be in [15, 45]
-        - bearishThreshold must be at least 10 points below bullishThreshold
+        - bearishThreshold must be at least \(Int(Self.minimumThresholdGap)) points below bullishThreshold
         - In high-volatility or downtrend regimes, consider reducing edgeMultiplierBps (less trust in social)
         - If recent win rate is low, consider reducing edgeMultiplierBps
         - If social data coverage is poor, reduce weights for metrics with low quality
@@ -255,7 +256,7 @@ struct SocialWeightTuner {
         let bearish = min(max(raw.bearishThreshold, 15), 45)
 
         // Ensure gap ≥ 10
-        guard bearish + 10 <= bullish else {
+        guard bearish + Self.minimumThresholdGap <= bullish else {
             AppLogger.warn("SocialWeightTuner: Invalid threshold gap (bearish=\(bearish), bullish=\(bullish))")
             return nil
         }
