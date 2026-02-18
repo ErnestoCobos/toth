@@ -91,10 +91,9 @@ final class BinanceWebSocketClient: NSObject {
         self.wsSession = newSession
         let wsTask = newSession.webSocketTask(with: url)
         self.task = wsTask
+        connectionStatusSubject.send(false)
         wsTask.resume()
 
-        connectionStatusSubject.send(true)
-        backoffSeconds = Self.minBackoff
         receiveLoop()
 
         AppLogger.info("WebSocket: connecting to \(currentSymbols.count) streams")
@@ -194,6 +193,8 @@ extension BinanceWebSocketClient: URLSessionWebSocketDelegate {
         webSocketTask: URLSessionWebSocketTask,
         didOpenWithProtocol protocol: String?
     ) {
+        connectionStatusSubject.send(true)
+        backoffSeconds = Self.minBackoff
         AppLogger.info("WebSocket: connected")
     }
 
@@ -203,6 +204,10 @@ extension BinanceWebSocketClient: URLSessionWebSocketDelegate {
         didCloseWith closeCode: URLSessionWebSocketTask.CloseCode,
         reason: Data?
     ) {
+        connectionStatusSubject.send(false)
+        if !intentionalDisconnect {
+            scheduleReconnect()
+        }
         AppLogger.info("WebSocket: closed (code: \(closeCode.rawValue))")
     }
 }

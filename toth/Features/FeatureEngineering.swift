@@ -12,6 +12,8 @@ struct FeatureEngineering {
     func computeFeatures(candles: [Candle], socialSnapshots: [SocialSignalSnapshot]) -> [FeatureVector] {
         guard candles.count > 1 else { return [] }
         let sortedSocial = socialSnapshots.sorted { $0.time < $1.time }
+        let socialTimes = sortedSocial.map(\.time)
+        let socialScores = sortedSocial.map { $0.normalizedCompositeScore() }
 
         // Bulk-extract price arrays once (no per-candle Array slicing)
         let closes = candles.map(\.close)
@@ -27,36 +29,39 @@ struct FeatureEngineering {
         // Single pass to assemble feature vectors (only social lookups remain per-candle)
         var result: [FeatureVector] = []
         result.reserveCapacity(candles.count - 1)
+        let lookbackSeconds = TimeInterval(3 * 3600)
+        var lagIndex = -1
+        var windowStart = 0
+        var windowEnd = -1
+        var windowSum = 0.0
+
         for i in 1..<candles.count {
             let ret = rets[i - 1]
             let vol = vols[i]
             let rsi = rsis[i]
             let macd = macds[i]
-            let socialLag1 = socialComposite(at: candles[i - 1].closeTime, social: sortedSocial)
-            let socialLag3 = averageSocialComposite(
-                to: candles[i].closeTime,
-                lookbackHours: 3,
-                social: sortedSocial
-            )
+
+            let lagTime = candles[i - 1].closeTime
+            while lagIndex + 1 < socialTimes.count, socialTimes[lagIndex + 1] <= lagTime {
+                lagIndex += 1
+            }
+            let socialLag1 = lagIndex >= 0 ? socialScores[lagIndex] : 0
+
+            let currentTime = candles[i].closeTime
+            while windowEnd + 1 < socialTimes.count, socialTimes[windowEnd + 1] <= currentTime {
+                windowEnd += 1
+                windowSum += socialScores[windowEnd]
+            }
+            let from = currentTime.addingTimeInterval(-lookbackSeconds)
+            while windowStart <= windowEnd, socialTimes[windowStart] <= from {
+                windowSum -= socialScores[windowStart]
+                windowStart += 1
+            }
+            let windowCount = max(0, windowEnd - windowStart + 1)
+            let socialLag3 = windowCount > 0 ? windowSum / Double(windowCount) : 0
+
             result.append(FeatureVector(values: ContiguousArray([ret, vol, rsi, macd, socialLag1, socialLag3])))
         }
         return result
-    }
-
-    private func socialComposite(at time: Date, social: [SocialSignalSnapshot]) -> Double {
-        guard let latest = social.last(where: { $0.time <= time }) else {
-            return 0
-        }
-        return latest.normalizedCompositeScore()
-    }
-
-    private func averageSocialComposite(to time: Date, lookbackHours: Int, social: [SocialSignalSnapshot]) -> Double {
-        let from = time.addingTimeInterval(-Double(lookbackHours) * 3600)
-        let bucket = social.filter { $0.time > from && $0.time <= time }
-        guard !bucket.isEmpty else { return 0 }
-        let sum = bucket.reduce(0.0) { partial, snapshot in
-            partial + snapshot.normalizedCompositeScore()
-        }
-        return sum / Double(bucket.count)
     }
 }

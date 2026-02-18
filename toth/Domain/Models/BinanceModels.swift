@@ -76,15 +76,15 @@ extension BinanceAccountInfo {
 extension BinanceOrderResponse {
     static func from(json: [String: Any]) -> BinanceOrderResponse? {
         guard let symbol = json["symbol"] as? String,
-              let orderId = json["orderId"] as? Int64 ?? (json["orderId"] as? Int).map({ Int64($0) }) else {
+              let orderId = parseInt64(json["orderId"]) else {
             return nil
         }
         let clientOrderId = json["clientOrderId"] as? String ?? ""
-        let transactTime = json["transactTime"] as? Int64 ?? (json["transactTime"] as? Int).map({ Int64($0) })
-        let price = Double(json["price"] as? String ?? "0") ?? 0
-        let origQty = Double(json["origQty"] as? String ?? "0") ?? 0
-        let executedQty = Double(json["executedQty"] as? String ?? "0") ?? 0
-        let cummQty = Double(json["cummulativeQuoteQty"] as? String ?? "0") ?? 0
+        let transactTime = parseInt64(json["transactTime"])
+        let price = parseDouble(json["price"])
+        let origQty = parseDouble(json["origQty"])
+        let executedQty = parseDouble(json["executedQty"])
+        let cummQty = parseDouble(json["cummulativeQuoteQty"])
         let status = json["status"] as? String ?? "UNKNOWN"
         let side = json["side"] as? String ?? "BUY"
         let type = json["type"] as? String ?? "MARKET"
@@ -92,9 +92,9 @@ extension BinanceOrderResponse {
         var fills: [BinanceFill] = []
         if let fillsArr = json["fills"] as? [[String: Any]] {
             for f in fillsArr {
-                let fp = Double(f["price"] as? String ?? "0") ?? 0
-                let fq = Double(f["qty"] as? String ?? "0") ?? 0
-                let fc = Double(f["commission"] as? String ?? "0") ?? 0
+                let fp = parseDouble(f["price"])
+                let fq = parseDouble(f["qty"])
+                let fc = parseDouble(f["commission"])
                 let fa = f["commissionAsset"] as? String ?? ""
                 fills.append(BinanceFill(price: fp, qty: fq, commission: fc, commissionAsset: fa))
             }
@@ -114,5 +114,20 @@ extension BinanceOrderResponse {
             type: type,
             fills: fills
         )
+    }
+
+    private static func parseInt64(_ value: Any?) -> Int64? {
+        if let n = value as? NSNumber { return n.int64Value }
+        if let i = value as? Int64 { return i }
+        if let i = value as? Int { return Int64(i) }
+        if let s = value as? String { return Int64(s) }
+        return nil
+    }
+
+    private static func parseDouble(_ value: Any?) -> Double {
+        if let n = value as? NSNumber { return n.doubleValue }
+        if let d = value as? Double { return d }
+        if let s = value as? String { return Double(s) ?? 0 }
+        return 0
     }
 }

@@ -24,6 +24,7 @@ actor RateLimiter {
     }
 
     func acquire(cost: Int = 1) async {
+        precondition(cost > 0 && cost <= maxTokens, "RateLimiter cost must be between 1 and maxTokens (\(maxTokens))")
         refillIfNeeded()
 
         // Preemptive throttling based on server-reported weight

@@ -40,6 +40,8 @@ struct RegimeDetector {
 
         let adxValues = TechnicalIndicators.adxSeries(highs: highs, lows: lows, closes: closes, period: adxPeriod)
         let atrValues = TechnicalIndicators.atrSeries(highs: highs, lows: lows, closes: closes, period: atrPeriod)
+        let fastEMA = TechnicalIndicators.emaSeries(closes, period: max(1, adxPeriod / 2))
+        let slowEMA = TechnicalIndicators.emaSeries(closes, period: adxPeriod)
 
         // Compute median ATR for high-volatility threshold (rolling window of 50 or all available)
         let lookback = min(50, n)
@@ -67,8 +69,6 @@ struct RegimeDetector {
             // ADX-based trend vs ranging classification
             if adx >= adxTrendThreshold {
                 // Trending — determine direction from price slope (EMA fast vs slow)
-                let fastEMA = TechnicalIndicators.emaSeries(closes, period: max(1, adxPeriod / 2))
-                let slowEMA = TechnicalIndicators.emaSeries(closes, period: adxPeriod)
                 if fastEMA[i] > slowEMA[i] {
                     regimes[i] = .uptrend
                 } else {

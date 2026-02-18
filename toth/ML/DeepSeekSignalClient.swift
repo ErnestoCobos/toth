@@ -20,6 +20,15 @@ struct MarketContext: Sendable {
 /// Sends a structured prompt with technical/social/position context and parses
 /// a JSON response: {"signal": "buy"|"sell"|"hold", "confidence": 0.0-1.0, "reasoning": "..."}
 struct DeepSeekSignalClient: MLInferenceClient {
+    private enum FeatureIndex: Int {
+        case ret = 0
+        case volatility = 1
+        case rsi = 2
+        case macd = 3
+        case socialLag1 = 4
+        case socialLag3 = 5
+    }
+
     let apiKey: String
     let baseURL: String
     let model: String
@@ -37,17 +46,41 @@ struct DeepSeekSignalClient: MLInferenceClient {
 
     /// Basic predict using only FeatureVector (fallback without MarketContext).
     nonisolated func predict(features: FeatureVector) async throws -> MLPrediction {
-        // Build minimal context from feature vector
         let values = Array(features.values)
+        guard values.count >= 6 else {
+            return MLPrediction(signal: .hold, confidence: 0)
+        }
+
+        // FeatureVector contract: [return, volatility, rsi, macd, socialLag1, socialLag3]
+        let ret = values[FeatureIndex.ret.rawValue]
+        let vol = values[FeatureIndex.volatility.rawValue]
+        let rsi = values[FeatureIndex.rsi.rawValue]
+        let macd = values[FeatureIndex.macd.rawValue]
+        let social1 = values[FeatureIndex.socialLag1.rawValue]
+        let social3 = values[FeatureIndex.socialLag3.rawValue]
+
+        let inferredSocialSentiment = max(0, min(100, ((social1 + social3) / 2 + 1) * 50))
+        let inferredRegime: MarketRegime
+        if abs(ret) > max(0.02, vol * 1.5) {
+            inferredRegime = .highVolatility
+        } else if ret > 0.005 {
+            inferredRegime = .uptrend
+        } else if ret < -0.005 {
+            inferredRegime = .downtrend
+        } else {
+            inferredRegime = .transitioning
+        }
+
+        // For feature-only predictions, unknown fields (symbol/spot/position) remain neutral.
         let context = MarketContext(
             symbol: "UNKNOWN",
-            spotPrice: values.count > 0 ? values[0] : 0,
-            rsiLatest: values.count > 14 ? values[14] : 50,
-            macdHistogram: values.count > 17 ? values[17] : 0,
-            atr14: values.count > 18 ? values[18] : 0,
-            volatility20: values.count > 19 ? values[19] : 0,
-            regime: .transitioning,
-            socialSentiment: nil,
+            spotPrice: 0,
+            rsiLatest: rsi,
+            macdHistogram: macd,
+            atr14: max(0, vol),
+            volatility20: max(0, vol),
+            regime: inferredRegime,
+            socialSentiment: inferredSocialSentiment,
             socialGalaxyScore: nil,
             hasPosition: false,
             positionSide: nil,

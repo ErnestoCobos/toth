@@ -56,7 +56,7 @@ actor NotificationManager {
     func send(_ event: NotificationEvent) async {
         guard isEnabled else { return }
 
-        let text = "\(event.severity.rawValue) **\(event.title)**\n\(event.message)"
+        let text = "\(event.severity.rawValue) \(event.title)\n\(event.message)"
 
         if let token = telegramBotToken, let chatId = telegramChatId {
             await sendTelegram(token: token, chatId: chatId, text: text)
@@ -79,7 +79,6 @@ actor NotificationManager {
         let body: [String: Any] = [
             "chat_id": chatId,
             "text": text,
-            "parse_mode": "Markdown",
             "disable_web_page_preview": true
         ]
 

@@ -160,8 +160,9 @@ actor OrderManager {
 
         var updates: [OrderUpdate] = []
         var currentPortfolio = portfolio
+        let snapshot = Array(pendingOrders)
 
-        for (key, tracked) in pendingOrders {
+        for (key, tracked) in snapshot {
             guard let binanceOrderId = tracked.binanceOrderId else { continue }
 
             do {
@@ -282,8 +283,9 @@ actor OrderManager {
         guard let restClient else { return [] }
 
         var updates: [OrderUpdate] = []
+        let snapshot = Array(pendingOrders)
 
-        for (key, tracked) in pendingOrders {
+        for (key, tracked) in snapshot {
             let age = referenceTime.timeIntervalSince(tracked.submittedAt)
             guard age > orderTimeoutSeconds else { continue }
             guard let binanceOrderId = tracked.binanceOrderId else { continue }
