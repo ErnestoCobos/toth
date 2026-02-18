@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toth Trading Terminal — Web Preview</title>
+<style>
+:root {
+    --bg: #0d1117; --card: #161b22; --border: #30363d;
+    --text: #e6edf3; --dim: #8b949e; --accent: #3399ff;
+    --green: #2ea043; --red: #f85149; --amber: #d29922;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro', system-ui, sans-serif;
+       background: var(--bg); color: var(--text); padding: 20px; }
+.header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.header h1 { font-size: 24px; font-weight: 800; letter-spacing: -0.5px; }
+.header h1 span { color: var(--accent); }
+.status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--dim); }
+.dot { width: 8px; height: 8px; border-radius: 50%; }
+.dot.on { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.dot.off { background: var(--dim); }
+.kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 20px; }
+.kpi { background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+       padding: 14px 12px; text-align: center; }
+.kpi .value { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kpi .label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--dim); margin-top: 4px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+@media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+.card h3 { font-size: 13px; font-weight: 600; color: var(--dim); margin-bottom: 12px;
+           text-transform: uppercase; letter-spacing: 0.5px; }
+.row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.row:last-child { border-bottom: none; }
+.row .lbl { color: var(--dim); font-size: 13px; }
+.row .val { font-weight: 600; font-size: 13px; font-variant-numeric: tabular-nums; }
+.halt-banner { background: linear-gradient(135deg, #d1242f, #cf222e); color: white;
+               padding: 14px 18px; border-radius: 12px; margin-bottom: 16px;
+               display: none; font-weight: 600; font-size: 14px; }
+.halt-banner.visible { display: flex; align-items: center; gap: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th { text-align: left; padding: 8px 6px; color: var(--dim); font-weight: 600;
+     border-bottom: 1px solid var(--border); text-transform: uppercase; font-size: 10px; letter-spacing: 0.5px; }
+td { padding: 7px 6px; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.badge { font-size: 9px; font-weight: 700; padding: 2px 6px; border-radius: 3px;
+         text-transform: uppercase; display: inline-block; }
+.badge.buy { background: rgba(46,160,67,0.15); color: var(--green); }
+.badge.sell { background: rgba(248,81,73,0.15); color: var(--red); }
+.badge.hold { background: rgba(210,153,34,0.15); color: var(--amber); }
+.badge.executed { background: rgba(46,160,67,0.15); color: var(--green); }
+.badge.skipped { background: rgba(210,153,34,0.15); color: var(--amber); }
+.badge.rejected { background: rgba(248,81,73,0.15); color: var(--red); }
+.positive { color: var(--green); }
+.negative { color: var(--red); }
+.footer { text-align: center; color: var(--dim); font-size: 11px; margin-top: 24px; }
+</style>
+</head>
+<body>
+<div class="header">
+    <h1><span>TOTH</span> Trading Terminal</h1>
+    <div class="status">
+        <div class="dot" id="sse-dot"></div>
+        <span id="sse-status">Connecting...</span>
+        <span id="last-update" style="margin-left: 12px;"></span>
+    </div>
+</div>
+<div class="halt-banner" id="halt-banner">TRADING HALTED: <span id="halt-reason"></span></div>
+<div class="kpi-strip" id="kpi-strip"></div>
+<div class="grid">
+    <div class="card"><h3>Portfolio</h3><div id="portfolio-rows"></div></div>
+    <div class="card"><h3>Engine Status</h3><div id="engine-rows"></div></div>
+</div>
+<div class="card" style="margin-bottom:20px"><h3>Positions</h3><div id="positions-table"></div></div>
+<div class="card" style="margin-bottom:20px"><h3>Recent Decisions</h3><div id="decisions-table"></div></div>
+<div class="footer">
+    Toth Web Preview &mdash; Uses <code>EventSource</code> (SSE) at <code>http://localhost:8420/events</code>
+    with <code>/state</code> polling fallback
+</div>
+
+<script>
+const SSE_URL = 'http://localhost:8420';
+let evtSource = null;
+let pollTimer = null;
+
+function connectSSE() {
+    try {
+        evtSource = new EventSource(SSE_URL + '/events');
+        evtSource.onopen = () => {
+            document.getElementById('sse-dot').className = 'dot on';
+            document.getElementById('sse-status').textContent = 'Live (SSE)';
+            if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        };
+        evtSource.onmessage = (e) => {
+            try { render(JSON.parse(e.data)); } catch {}
+        };
+        evtSource.onerror = () => {
+            evtSource.close();
+            document.getElementById('sse-dot').className = 'dot off';
+            document.getElementById('sse-status').textContent = 'Polling /state';
+            startPolling();
+        };
+    } catch {
+        startPolling();
+    }
+}
+
+function startPolling() {
+    if (pollTimer) return;
+    pollTimer = setInterval(async () => {
+        try {
+            let res = await fetch(SSE_URL + '/state');
+            if (!res.ok) res = await fetch(SSE_URL + '/api/state');
+            const data = await res.json();
+            render(data);
+        } catch {}
+    }, 2000);
+    fetchOnce();
+}
+
+async function fetchOnce() {
+    try {
+        let res = await fetch(SSE_URL + '/state');
+        if (!res.ok) res = await fetch(SSE_URL + '/api/state');
+        const data = await res.json();
+        render(data);
+    } catch {}
+}
+
+function render(s) {
+    if (!s || s.error) return;
+    document.getElementById('last-update').textContent = new Date(s.timestamp).toLocaleTimeString();
+
+    const hb = document.getElementById('halt-banner');
+    if (s.engine.isHalted) {
+        hb.classList.add('visible');
+        document.getElementById('halt-reason').textContent = s.engine.haltReason || 'Unknown';
+    } else { hb.classList.remove('visible'); }
+
+    const eq = s.portfolio.equityUSDT;
+    const kpis = [
+        { label: 'Equity', value: '$' + eq.toFixed(2), cls: '' },
+        { label: 'Return', value: (s.metrics.totalReturnPct >= 0 ? '+' : '') + s.metrics.totalReturnPct.toFixed(2) + '%',
+          cls: s.metrics.totalReturnPct >= 0 ? 'positive' : 'negative' },
+        { label: 'Sharpe', value: s.metrics.sharpeRatio.toFixed(2), cls: s.metrics.sharpeRatio >= 1 ? 'positive' : '' },
+        { label: 'Max DD', value: s.metrics.maxDrawdownPct.toFixed(2) + '%', cls: 'negative' },
+        { label: 'Positions', value: s.portfolio.positionCount, cls: '' },
+        { label: 'Daily P&L', value: (s.engine.dailyPnLPct >= 0 ? '+' : '') + s.engine.dailyPnLPct.toFixed(2) + '%',
+          cls: s.engine.dailyPnLPct >= 0 ? 'positive' : 'negative' },
+        { label: 'Live DD', value: s.engine.currentDrawdownPct.toFixed(2) + '%',
+          cls: s.engine.currentDrawdownPct > 5 ? 'negative' : '' },
+    ];
+    document.getElementById('kpi-strip').innerHTML = kpis.map(k =>
+        '<div class="kpi"><div class="value ' + k.cls + '">' + k.value + '</div><div class="label">' + k.label + '</div></div>'
+    ).join('');
+
+    document.getElementById('portfolio-rows').innerHTML = [
+        row('Total Equity', '$' + eq.toFixed(2)),
+        row('Cash', '$' + s.portfolio.cashUSDT.toFixed(2)),
+        row('Positions', s.portfolio.positionCount),
+        row('Cost (bps)', s.engine.expectedCostBps.toFixed(1)),
+    ].join('');
+
+    const stateColor = s.engine.state === 'running' ? 'var(--green)' : 'var(--dim)';
+    const wsColor = s.engine.webSocketConnected ? 'var(--green)' : 'var(--red)';
+    document.getElementById('engine-rows').innerHTML = [
+        row('State', '<span style="color:' + stateColor + '">' + s.engine.state + '</span>'),
+        row('WebSocket', '<span style="color:' + wsColor + '">' + (s.engine.webSocketConnected ? 'Connected' : 'Disconnected') + '</span>'),
+        row('Mode', s.engine.isPaperTrading ? 'Paper' : '<span class="negative">Live</span>'),
+        row('ML Mode', s.engine.mlMode),
+        row('Social', s.engine.socialDataStatus),
+        row('Last Reason', s.engine.lastCycleReason),
+    ].join('');
+
+    if (s.positions.length > 0) {
+        var html = '<table><tr><th>Symbol</th><th>Qty</th><th>Avg Price</th><th>Current</th><th>P&L</th><th>SL</th><th>TP</th></tr>';
+        for (var i = 0; i < s.positions.length; i++) {
+            var p = s.positions[i];
+            var pnlCls = p.marketPnl >= 0 ? 'positive' : 'negative';
+            html += '<tr><td><strong>' + p.symbol + '</strong></td><td>' + p.quantity.toFixed(6) + '</td>'
+                + '<td>$' + p.averagePrice.toFixed(2) + '</td><td>$' + p.currentPrice.toFixed(2) + '</td>'
+                + '<td class="' + pnlCls + '">$' + p.marketPnl.toFixed(2) + '</td>'
+                + '<td>$' + p.stopLossPrice.toFixed(2) + '</td><td>$' + p.takeProfitPrice.toFixed(2) + '</td></tr>';
+        }
+        html += '</table>';
+        document.getElementById('positions-table').innerHTML = html;
+    } else {
+        document.getElementById('positions-table').innerHTML = '<div style="color:var(--dim);font-size:13px;padding:8px 0;">No open positions</div>';
+    }
+
+    if (s.decisions.length > 0) {
+        var dhtml = '<table><tr><th>Symbol</th><th>Signal</th><th>Action</th><th>Regime</th><th>Edge</th><th>Net Edge</th><th>Reason</th></tr>';
+        for (var j = 0; j < s.decisions.length; j++) {
+            var d = s.decisions[j];
+            dhtml += '<tr><td><strong>' + d.symbol + '</strong></td>'
+                + '<td><span class="badge ' + d.signal + '">' + d.signal + '</span></td>'
+                + '<td><span class="badge ' + d.action + '">' + d.action + '</span></td>'
+                + '<td>' + d.regime + '</td>'
+                + '<td>' + d.edgeBps.toFixed(1) + '</td>'
+                + '<td class="' + (d.netEdgeBps >= 0 ? 'positive' : 'negative') + '">' + (d.netEdgeBps >= 0 ? '+' : '') + d.netEdgeBps.toFixed(1) + '</td>'
+                + '<td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + d.reason + '</td></tr>';
+        }
+        dhtml += '</table>';
+        document.getElementById('decisions-table').innerHTML = dhtml;
+    } else {
+        document.getElementById('decisions-table').innerHTML = '<div style="color:var(--dim);font-size:13px;padding:8px 0;">No decisions yet</div>';
+    }
+}
+
+function row(label, value) {
+    return '<div class="row"><span class="lbl">' + label + '</span><span class="val">' + value + '</span></div>';
+}
+
+connectSSE();
+fetchOnce();
+</script>
+</body>
+</html>

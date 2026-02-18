@@ -6,27 +6,27 @@
 //
 
 import SwiftUI
-import SwiftData
 
 @main
 struct tothApp: App {
-    var sharedModelContainer: ModelContainer = {
-        let schema = Schema([
-            Item.self,
-        ])
-        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
+    @StateObject private var appState: AppState
 
-        do {
-            return try ModelContainer(for: schema, configurations: [modelConfiguration])
-        } catch {
-            fatalError("Could not create ModelContainer: \(error)")
-        }
-    }()
+    init() {
+        _appState = StateObject(wrappedValue: Self.initialAppState())
+    }
 
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .environmentObject(appState)
         }
-        .modelContainer(sharedModelContainer)
+    }
+
+    private static func initialAppState() -> AppState {
+        let process = ProcessInfo.processInfo
+        if process.arguments.contains("--uitest-mode") || process.environment["UITEST_MODE"] == "1" {
+            return .uiTest
+        }
+        return .live
     }
 }

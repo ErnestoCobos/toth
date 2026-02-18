@@ -26,7 +26,10 @@ final class tothUITests: XCTestCase {
     func testExample() throws {
         // UI tests must launch the application that they test.
         let app = XCUIApplication()
+        app.launchArguments += ["--uitest-mode"]
+        app.launchEnvironment["UITEST_MODE"] = "1"
         app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
 
         // Use XCTAssert and related functions to verify your tests produce the correct results.
     }
@@ -35,7 +38,10 @@ final class tothUITests: XCTestCase {
     func testLaunchPerformance() throws {
         // This measures how long it takes to launch your application.
         measure(metrics: [XCTApplicationLaunchMetric()]) {
-            XCUIApplication().launch()
+            let app = XCUIApplication()
+            app.launchArguments += ["--uitest-mode"]
+            app.launchEnvironment["UITEST_MODE"] = "1"
+            app.launch()
         }
     }
 }
